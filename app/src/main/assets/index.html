@@ -1,0 +1,2429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>TerraCorp: Mine to Empire</title>
+<style>
+  :root {
+    --bg: #0c1017;
+    --surface: #151b26;
+    --surface-2: #1c2433;
+    --border: #2a3446;
+    --text: #eef2f7;
+    --muted: #8b98ae;
+    --gold: #f5a623;
+    --gold-dim: #7c520d;
+    --green: #2dd47a;
+    --green-dark: #15803d;
+    --red: #ff5c6c;
+    --cyan: #38bdf8;
+    --purple: #a78bfa;
+    --radius: 14px;
+    --nav-h: 66px;
+    --top-h: 68px;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    height: 100%;
+    width: 100%;
+    background: #070a0f;
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    overflow: hidden;
+    touch-action: manipulation;
+  }
+
+  #app-shell {
+    position: relative;
+    width: 100%;
+    max-width: 460px;
+    height: 100%;
+    margin: 0 auto;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 0 60px rgba(0,0,0,0.65);
+  }
+
+  /* Top HUD */
+  .top-hud {
+    flex: 0 0 var(--top-h);
+    background: linear-gradient(180deg, #161d2a 0%, #101520 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 8px 14px;
+    padding-top: max(8px, env(safe-area-inset-top));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    z-index: 20;
+  }
+
+  .hud-left {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .cash-row {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+
+  .cash-val {
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--green);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.3px;
+    line-height: 1.1;
+  }
+
+  .rate-val {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--gold);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tier-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 2px;
+  }
+
+  .tier-badge {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: #0c1017;
+    background: linear-gradient(90deg, #f5a623, #fbbf24);
+    padding: 1px 6px;
+    border-radius: 99px;
+  }
+
+  .shares-badge {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--purple);
+    background: rgba(167, 139, 250, 0.14);
+    border: 1px solid rgba(167, 139, 250, 0.3);
+    padding: 1px 6px;
+    border-radius: 99px;
+  }
+
+  .hud-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .icon-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.08s ease, border-color 0.15s;
+  }
+  .icon-btn:active { transform: scale(0.92); }
+  .icon-btn.active { border-color: var(--gold); color: var(--gold); }
+
+  /* Main Views */
+  .views-wrap {
+    flex: 1 1 auto;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .tab-view {
+    position: absolute;
+    inset: 0;
+    overflow-y: auto;
+    padding: 12px 12px 24px;
+    display: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .tab-view.active {
+    display: block;
+  }
+
+  /* Mine Tab */
+  .mine-view {
+    padding: 0;
+    overflow-y: auto;
+  }
+
+  .canvas-stage {
+    position: relative;
+    width: 100%;
+    height: 320px;
+    background: #0d1118;
+    border-bottom: 1px solid var(--border);
+    overflow: hidden;
+    cursor: pointer;
+  }
+
+  #mine-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .mine-overlay-top {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    pointer-events: none;
+  }
+
+  .layer-pill {
+    background: rgba(12, 16, 23, 0.82);
+    border: 1px solid rgba(255,255,255,0.12);
+    backdrop-filter: blur(6px);
+    padding: 5px 10px;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .layer-pill small {
+    display: block;
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--muted);
+  }
+
+  .combo-pill {
+    background: rgba(245, 166, 35, 0.16);
+    border: 1px solid rgba(245, 166, 35, 0.5);
+    color: var(--gold);
+    padding: 4px 9px;
+    border-radius: 99px;
+    font-size: 12px;
+    font-weight: 800;
+    opacity: 0;
+    transform: scale(0.9);
+    transition: opacity 0.18s, transform 0.18s;
+  }
+  .combo-pill.show {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  .mine-overlay-bottom {
+    position: absolute;
+    bottom: 10px;
+    left: 10px;
+    right: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    pointer-events: none;
+  }
+
+  .tap-hint {
+    font-size: 11px;
+    font-weight: 600;
+    color: rgba(238, 242, 247, 0.8);
+    background: rgba(12, 16, 23, 0.72);
+    padding: 4px 9px;
+    border-radius: 99px;
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+
+  .cargo-pill {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--cyan);
+    background: rgba(12, 16, 23, 0.82);
+    padding: 4px 9px;
+    border-radius: 99px;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    pointer-events: auto;
+    cursor: pointer;
+  }
+
+  .mine-controls {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .section-title {
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.9px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 2px;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px;
+  }
+
+  .card-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .upgrade-meta {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .upgrade-name {
+    font-size: 14px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .upgrade-desc {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  .btn {
+    border: none;
+    border-radius: 10px;
+    padding: 9px 13px;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+    transition: transform 0.08s ease, opacity 0.15s, filter 0.15s;
+    white-space: nowrap;
+  }
+  .btn:active:not(:disabled) { transform: scale(0.95); }
+  .btn:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+  }
+
+  .btn-gold {
+    background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 100%);
+    color: #111318;
+  }
+  .btn-green {
+    background: linear-gradient(180deg, #34d399 0%, #16a34a 100%);
+    color: #062111;
+  }
+  .btn-blue {
+    background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+    color: #061b29;
+  }
+  .btn-purple {
+    background: linear-gradient(180deg, #c4b5fd 0%, #7c3aed 100%);
+    color: #fff;
+  }
+  .btn-ghost {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+  .btn-sm {
+    padding: 6px 10px;
+    font-size: 12px;
+    border-radius: 8px;
+  }
+
+  /* Strata Selector */
+  .strata-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+
+  .strata-chip {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 8px 6px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s, transform 0.08s;
+  }
+  .strata-chip:active { transform: scale(0.96); }
+  .strata-chip.selected {
+    border-color: var(--gold);
+    background: rgba(245, 166, 35, 0.12);
+  }
+  .strata-chip.locked {
+    opacity: 0.6;
+  }
+  .strata-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    margin: 0 auto 4px;
+    border: 2px solid rgba(255,255,255,0.25);
+  }
+  .strata-name {
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .strata-sub {
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 1px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Market Tab */
+  .market-hero {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: linear-gradient(135deg, #162235 0%, #141a24 100%);
+    border: 1px solid rgba(45, 212, 122, 0.25);
+    border-radius: var(--radius);
+    padding: 13px;
+    margin-bottom: 12px;
+  }
+
+  .mineral-card {
+    margin-bottom: 9px;
+  }
+
+  .mineral-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .mineral-id {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .mineral-swatch {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    flex-shrink: 0;
+    border: 1px solid rgba(255,255,255,0.16);
+  }
+
+  .price-change {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 6px;
+    font-variant-numeric: tabular-nums;
+  }
+  .price-up { color: var(--green); background: rgba(45, 212, 122, 0.14); }
+  .price-down { color: var(--red); background: rgba(255, 92, 108, 0.14); }
+  .price-flat { color: var(--muted); background: rgba(139, 152, 174, 0.14); }
+
+  .sparkline {
+    width: 78px;
+    height: 24px;
+    flex-shrink: 0;
+  }
+
+  .mineral-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 9px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255,255,255,0.06);
+  }
+
+  /* Contracts */
+  .contract-card {
+    background: linear-gradient(135deg, #1b2232 0%, #141a24 100%);
+    border: 1px solid rgba(245, 166, 35, 0.35);
+    margin-bottom: 12px;
+  }
+
+  .progress-track {
+    width: 100%;
+    height: 7px;
+    background: #0c1017;
+    border-radius: 99px;
+    overflow: hidden;
+    margin-top: 6px;
+  }
+
+  .progress-fill {
+    height: 100%;
+    border-radius: 99px;
+    background: linear-gradient(90deg, #f5a623, #2dd47a);
+    transition: width 0.1s linear;
+  }
+
+  /* Empire Tab */
+  .buy-mode-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .pill-group {
+    display: flex;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 2px;
+    gap: 2px;
+  }
+
+  .pill-btn {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 800;
+    padding: 5px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .pill-btn.active {
+    background: var(--gold);
+    color: #0c1017;
+  }
+
+  .biz-card {
+    margin-bottom: 10px;
+    transition: border-color 0.2s;
+  }
+  .biz-card.owned {
+    border-color: rgba(45, 212, 122, 0.28);
+  }
+
+  .biz-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .biz-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    flex-shrink: 0;
+  }
+
+  .biz-title {
+    font-size: 14px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .lv-badge {
+    font-size: 10px;
+    font-weight: 800;
+    color: var(--cyan);
+    background: rgba(56, 189, 248, 0.14);
+    padding: 1px 6px;
+    border-radius: 99px;
+  }
+
+  .biz-stats {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 2px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .biz-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .biz-actions .btn { flex: 1; }
+
+  .milestone-dots {
+    font-size: 10px;
+    color: var(--gold);
+    margin-top: 4px;
+  }
+
+  /* Auto Tab */
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .switch {
+    position: relative;
+    width: 48px;
+    height: 26px;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute;
+    inset: 0;
+    background: #2b3547;
+    border-radius: 99px;
+    transition: background 0.18s;
+  }
+  .slider::before {
+    content: "";
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    left: 3px;
+    top: 3px;
+    background: #eef2f7;
+    border-radius: 50%;
+    transition: transform 0.18s;
+  }
+  .switch input:checked + .slider {
+    background: var(--green);
+  }
+  .switch input:checked + .slider::before {
+    transform: translateX(22px);
+  }
+
+  .threshold-bar {
+    display: flex;
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .threshold-btn {
+    flex: 1;
+    padding: 6px 4px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .threshold-btn.active {
+    border-color: var(--green);
+    color: var(--green);
+    background: rgba(45, 212, 122, 0.12);
+  }
+
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .stat-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px;
+  }
+  .stat-label {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .stat-val {
+    font-size: 16px;
+    font-weight: 800;
+    margin-top: 2px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Bottom Nav */
+  .bottom-nav {
+    flex: 0 0 var(--nav-h);
+    background: #101520;
+    border-top: 1px solid var(--border);
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    padding-bottom: max(0px, env(safe-area-inset-bottom));
+    z-index: 20;
+  }
+
+  .nav-btn {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    cursor: pointer;
+    position: relative;
+    font-size: 11px;
+    font-weight: 700;
+    transition: color 0.15s;
+  }
+  .nav-btn .ico { font-size: 20px; line-height: 1; }
+  .nav-btn.active { color: var(--gold); }
+  .nav-btn.active::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 22%;
+    right: 22%;
+    height: 3px;
+    background: var(--gold);
+    border-radius: 0 0 4px 4px;
+  }
+
+  .nav-dot {
+    position: absolute;
+    top: 8px;
+    right: 24%;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    background: var(--red);
+    color: #fff;
+    border-radius: 99px;
+    font-size: 9px;
+    font-weight: 800;
+    display: none;
+    align-items: center;
+    justify-content: center;
+  }
+  .nav-dot.show { display: flex; }
+
+  /* Toast */
+  #toast {
+    position: absolute;
+    top: calc(var(--top-h) + 10px);
+    left: 50%;
+    transform: translateX(-50%) translateY(-14px);
+    background: rgba(21, 27, 38, 0.96);
+    border: 1px solid var(--gold);
+    color: var(--text);
+    padding: 8px 14px;
+    border-radius: 99px;
+    font-size: 12px;
+    font-weight: 700;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+    z-index: 60;
+    white-space: nowrap;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+  }
+  #toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* Modal */
+  .modal-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(4, 7, 12, 0.78);
+    backdrop-filter: blur(4px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 100;
+  }
+  .modal-backdrop.show { display: flex; }
+
+  .modal-card {
+    width: 100%;
+    max-width: 340px;
+    background: var(--surface);
+    border: 1px solid var(--gold);
+    border-radius: 18px;
+    padding: 20px;
+    text-align: center;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.65);
+  }
+  .modal-card h2 { font-size: 20px; margin-bottom: 6px; }
+  .modal-card p { font-size: 13px; color: var(--muted); line-height: 1.45; margin-bottom: 14px; }
+  .modal-big { font-size: 28px; font-weight: 900; color: var(--green); margin-bottom: 14px; }
+  .modal-actions { display: flex; gap: 8px; }
+  .modal-actions .btn { flex: 1; }
+
+  /* Overclock Banner */
+  .overclock-bar {
+    background: linear-gradient(90deg, rgba(245,166,35,0.22), rgba(56,189,248,0.22));
+    border-bottom: 1px solid rgba(245,166,35,0.4);
+    padding: 4px 12px;
+    font-size: 11px;
+    font-weight: 800;
+    text-align: center;
+    color: var(--gold);
+    display: none;
+  }
+  .overclock-bar.show { display: block; }
+</style>
+</head>
+<body>
+<div id="app-shell">
+  <!-- TOP HUD -->
+  <header class="top-hud">
+    <div class="hud-left">
+      <div class="cash-row">
+        <span class="cash-val" id="hud-cash">$0</span>
+        <span class="rate-val" id="hud-rate">+$0/s</span>
+      </div>
+      <div class="tier-row">
+        <span class="tier-badge" id="hud-tier">Prospector</span>
+        <span class="shares-badge" id="hud-shares" style="display:none">0 Shares</span>
+      </div>
+    </div>
+    <div class="hud-right">
+      <button class="icon-btn" id="btn-overclock" title="Overclock 2x Speed">⚡</button>
+      <button class="icon-btn active" id="btn-sound" title="Toggle Sound">🔊</button>
+    </div>
+  </header>
+
+  <div class="overclock-bar" id="overclock-bar">⚡ OVERCLOCK ACTIVE: 2x PRODUCTION & MINING (30s)</div>
+
+  <!-- VIEWS -->
+  <main class="views-wrap">
+    <!-- MINE TAB -->
+    <section class="tab-view mine-view active" id="tab-mine">
+      <div class="canvas-stage" id="canvas-stage">
+        <canvas id="mine-canvas"></canvas>
+        <div class="mine-overlay-top">
+          <div class="layer-pill">
+            <span id="stage-mineral-name">Copper Seam</span>
+            <small id="stage-layer-sub">Depth 120m • $3 base</small>
+          </div>
+          <div class="combo-pill" id="combo-pill">🔥 x1.0</div>
+        </div>
+        <div class="mine-overlay-bottom">
+          <div class="tap-hint" id="tap-hint">Tap rock to mine</div>
+          <div class="cargo-pill" id="cargo-pill">📦 0 ore • Sell →</div>
+        </div>
+      </div>
+
+      <div class="mine-controls">
+        <div class="section-title">
+          <span>Mining Strata (Unlock Deeper Veins)</span>
+          <span id="strata-active-label" style="color:var(--gold)">Layer 1</span>
+        </div>
+        <div class="strata-grid" id="strata-grid"></div>
+
+        <div class="section-title" style="margin-top:4px;"><span>Equipment Upgrades</span></div>
+        <div class="card">
+          <div class="card-row">
+            <div class="upgrade-meta">
+              <div class="upgrade-name">⛏️ <span id="pick-name">Rusty Pickaxe</span> <span class="lv-badge" id="pick-lv">Lv 1</span></div>
+              <div class="upgrade-desc" id="pick-desc">1.0 ore / tap</div>
+            </div>
+            <button class="btn btn-gold" id="btn-upgrade-pick">$25</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-row">
+            <div class="upgrade-meta">
+              <div class="upgrade-name">🤖 Auto-Drill Rig <span class="lv-badge" id="drill-lv">Lv 0</span></div>
+              <div class="upgrade-desc" id="drill-desc">Automates mining • 0 ore/s</div>
+            </div>
+            <button class="btn btn-blue" id="btn-upgrade-drill">$40</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-row">
+            <div class="upgrade-meta">
+              <div class="upgrade-name">💎 Vein Purity Scanner <span class="lv-badge" id="scan-lv">Lv 0</span></div>
+              <div class="upgrade-desc" id="scan-desc">+20% mineral yield & crit chance</div>
+            </div>
+            <button class="btn btn-gold" id="btn-upgrade-scan">$150</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MARKET TAB -->
+    <section class="tab-view" id="tab-market">
+      <div class="market-hero">
+        <div>
+          <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;">Cargo Value (Live Prices)</div>
+          <div style="font-size:24px;font-weight:900;color:var(--green);font-variant-numeric:tabular-nums;" id="market-total-val">$0</div>
+          <div style="font-size:11px;color:var(--muted);" id="market-timer">Prices shift in 8s</div>
+        </div>
+        <button class="btn btn-green" id="btn-sell-all">Sell All</button>
+      </div>
+
+      <div class="section-title"><span>Active Supply Contract</span></div>
+      <div class="card contract-card" id="contract-card">
+        <div class="card-row">
+          <div class="upgrade-meta">
+            <div class="upgrade-name" id="contract-title">Deliver 25 Copper</div>
+            <div class="upgrade-desc" id="contract-desc">Reward: +45% bonus cash</div>
+          </div>
+          <button class="btn btn-gold btn-sm" id="btn-claim-contract">Deliver</button>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="contract-progress" style="width:0%"></div>
+        </div>
+      </div>
+
+      <div class="section-title"><span>Mineral Exchange</span></div>
+      <div id="market-list"></div>
+    </section>
+
+    <!-- EMPIRE TAB -->
+    <section class="tab-view" id="tab-empire">
+      <div class="buy-mode-bar">
+        <div class="section-title" style="margin:0;"><span>Acquirable Businesses</span></div>
+        <div class="pill-group" id="buy-mode-group">
+          <button class="pill-btn active" data-mode="1">x1</button>
+          <button class="pill-btn" data-mode="10">x10</button>
+          <button class="pill-btn" data-mode="max">MAX</button>
+        </div>
+      </div>
+      <div id="empire-list"></div>
+    </section>
+
+    <!-- AUTO TAB -->
+    <section class="tab-view" id="tab-auto">
+      <div class="stat-grid">
+        <div class="stat-box">
+          <div class="stat-label">Lifetime Earned</div>
+          <div class="stat-val" id="stat-lifetime" style="color:var(--green)">$0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Total Ore Mined</div>
+          <div class="stat-val" id="stat-mined" style="color:var(--gold)">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Passive Income</div>
+          <div class="stat-val" id="stat-passive" style="color:var(--cyan)">$0/s</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Global Multiplier</div>
+          <div class="stat-val" id="stat-mult" style="color:var(--purple)">x1.00</div>
+        </div>
+      </div>
+
+      <div class="section-title"><span>Automation Suite</span></div>
+
+      <div class="card" style="margin-bottom:10px;">
+        <div class="toggle-row">
+          <div>
+            <div class="upgrade-name">📈 Smart Market Broker</div>
+            <div class="upgrade-desc" id="broker-desc">Auto-sell minerals when market price hits target</div>
+          </div>
+          <div id="broker-action"></div>
+        </div>
+        <div class="threshold-bar" id="broker-thresholds" style="display:none;">
+          <button class="threshold-btn active" data-th="0.7">Any</button>
+          <button class="threshold-btn" data-th="1.0">≥100%</button>
+          <button class="threshold-btn" data-th="1.12">≥112%</button>
+          <button class="threshold-btn" data-th="1.25">≥125%</button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:10px;">
+        <div class="toggle-row">
+          <div>
+            <div class="upgrade-name">📦 Auto-Fulfill Contracts</div>
+            <div class="upgrade-desc">Instantly complete bonus supply contracts when ready</div>
+          </div>
+          <div id="autocontract-action"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:10px;">
+        <div class="toggle-row">
+          <div>
+            <div class="upgrade-name">🏗️ Auto-Expand Director</div>
+            <div class="upgrade-desc">Automatically buys affordable business upgrades</div>
+          </div>
+          <div id="autobuy-action"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:14px;">
+        <div class="card-row">
+          <div>
+            <div class="upgrade-name">👔 Business Managers</div>
+            <div class="upgrade-desc" id="managers-summary">0 / 8 businesses automated</div>
+          </div>
+          <button class="btn btn-blue btn-sm" id="btn-hire-all">Hire Next</button>
+        </div>
+      </div>
+
+      <div class="section-title"><span>Public Listing (Prestige)</span></div>
+      <div class="card" style="margin-bottom:12px; border-color: rgba(167,139,250,0.4);">
+        <div class="upgrade-name" style="color:var(--purple);">🚀 Launch TerraCorp IPO</div>
+        <div class="upgrade-desc" style="margin:6px 0 10px;" id="ipo-desc">
+          Reach $100K lifetime earnings to take your empire public and earn permanent Equity Shares (+25% profit each).
+        </div>
+        <button class="btn btn-purple" style="width:100%;" id="btn-ipo" disabled>IPO Locked ($100K)</button>
+      </div>
+
+      <div class="section-title"><span>System</span></div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-ghost" style="flex:1;" id="btn-save">💾 Save Now</button>
+        <button class="btn btn-ghost" style="flex:1; color:var(--red);" id="btn-reset">🗑 Reset Data</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- BOTTOM NAV -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="mine">
+      <span class="ico">⛏️</span>
+      <span>Mine</span>
+    </button>
+    <button class="nav-btn" data-tab="market">
+      <span class="ico">📈</span>
+      <span>Market</span>
+      <span class="nav-dot" id="dot-market">!</span>
+    </button>
+    <button class="nav-btn" data-tab="empire">
+      <span class="ico">🏢</span>
+      <span>Empire</span>
+      <span class="nav-dot" id="dot-empire"></span>
+    </button>
+    <button class="nav-btn" data-tab="auto">
+      <span class="ico">⚙️</span>
+      <span>Auto</span>
+    </button>
+  </nav>
+
+  <div id="toast"></div>
+
+  <!-- MODAL -->
+  <div class="modal-backdrop" id="modal">
+    <div class="modal-card">
+      <h2 id="modal-title">Welcome Back!</h2>
+      <p id="modal-text">Your automated empire kept working while you were away.</p>
+      <div class="modal-big" id="modal-big">+$0</div>
+      <div class="modal-actions">
+        <button class="btn btn-green" id="modal-ok">Collect</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---- DATA DEFINITIONS ----
+  const MINERALS = [
+    { id: 'copper',   name: 'Copper',   layer: 'Copper Seam',    depth: 120,  base: 3,   unlockCost: 0,       color: '#d97706', vein: '#fb923c', rock: '#2b221e', icon: '🟠' },
+    { id: 'iron',     name: 'Iron',     layer: 'Iron Deposit',   depth: 380,  base: 9,   unlockCost: 180,     color: '#94a3b8', vein: '#cbd5e1', rock: '#21262e', icon: '⚙️' },
+    { id: 'silver',   name: 'Silver',   layer: 'Silver Vein',    depth: 820,  base: 26,  unlockCost: 1200,    color: '#e2e8f0', vein: '#bae6fd', rock: '#1c2430', icon: '🥈' },
+    { id: 'gold',     name: 'Gold',     layer: 'Gold Reef',      depth: 1650, base: 78,  unlockCost: 7500,    color: '#eab308', vein: '#fde047', rock: '#262319', icon: '🥇' },
+    { id: 'titanium', name: 'Titanium', layer: 'Titanium Core',  depth: 2900, base: 240, unlockCost: 48000,   color: '#38bdf8', vein: '#7dd3fc', rock: '#16232e', icon: '🔷' },
+    { id: 'aether',   name: 'Aether',   layer: 'Aether Crystal', depth: 5200, base: 760, unlockCost: 320000,  color: '#a855f7', vein: '#e879f9', rock: '#20162c', icon: '💎' }
+  ];
+
+  const PICK_NAMES = [
+    'Rusty Pickaxe', 'Iron Pickaxe', 'Steel Jackhammer', 'Pneumatic Bore',
+    'Plasma Cutter', 'Laser Excavator', 'Quantum Drill', 'Core Harvester'
+  ];
+
+  const BUSINESSES = [
+    { id: 'mill',    name: 'Ore Processing Mill', icon: '🏭', baseCost: 110,      costMult: 1.15, baseIncome: 4,      cycle: 2.0, managerCost: 550,      managerName: 'Foreman Briggs' },
+    { id: 'truck',   name: 'Haulage Trucking Co.',icon: '🚚', baseCost: 620,      costMult: 1.15, baseIncome: 19,     cycle: 3.0, managerCost: 3200,     managerName: 'Dispatcher Maya' },
+    { id: 'foundry', name: 'Foundry & Smeltery',  icon: '🔥', baseCost: 3400,     costMult: 1.15, baseIncome: 82,     cycle: 4.0, managerCost: 18000,    managerName: 'Director Sato' },
+    { id: 'port',    name: 'Coastal Cargo Port',  icon: '🚢', baseCost: 18000,    costMult: 1.15, baseIncome: 360,    cycle: 5.0, managerCost: 95000,    managerName: 'Captain Hale' },
+    { id: 'solar',   name: 'Solar Energy Grid',   icon: '☀️', baseCost: 92000,    costMult: 1.15, baseIncome: 1650,   cycle: 6.0, managerCost: 460000,   managerName: 'Dr. Lin' },
+    { id: 'chip',    name: 'Semiconductor Fab',   icon: '💻', baseCost: 480000,   costMult: 1.15, baseIncome: 7500,   cycle: 7.0, managerCost: 2400000,  managerName: 'VP Vance' },
+    { id: 'orbit',   name: 'Orbital Mining Corp', icon: '🛰️', baseCost: 2600000,  costMult: 1.15, baseIncome: 36000,  cycle: 8.5, managerCost: 13000000, managerName: 'Cmdr. Vega' },
+    { id: 'hq',      name: 'TerraCorp Holding HQ',icon: '🏙️', baseCost: 15000000, costMult: 1.16, baseIncome: 185000, cycle: 10,  managerCost: 75000000, managerName: 'CEO Sterling' }
+  ];
+
+  const TIERS = [
+    { min: 0,         name: 'Prospector' },
+    { min: 1000,      name: 'Quarry Owner' },
+    { min: 15000,     name: 'Contractor' },
+    { min: 150000,    name: 'Industrialist' },
+    { min: 2000000,   name: 'Mining Tycoon' },
+    { min: 25000000,  name: 'Megacorp' },
+    { min: 400000000, name: 'Global Emperor' }
+  ];
+
+  const SAVE_KEY = 'terracorp_empire_v1';
+
+  // ---- DEFAULT STATE ----
+  function defaultState() {
+    const inv = {};
+    const prices = {};
+    const history = {};
+    const unlocked = {};
+    MINERALS.forEach((m, i) => {
+      inv[m.id] = 0;
+      prices[m.id] = 1.0;
+      history[m.id] = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0];
+      unlocked[m.id] = i === 0;
+    });
+    const biz = {};
+    BUSINESSES.forEach(b => {
+      biz[b.id] = { level: 0, manager: false, progress: 0 };
+    });
+    return {
+      cash: 0,
+      lifetime: 0,
+      totalMined: 0,
+      shares: 0,
+      activeMineral: 'copper',
+      unlocked,
+      inv,
+      prices,
+      history,
+      marketTimer: 8,
+      pickLv: 1,
+      drillLv: 0,
+      scanLv: 0,
+      biz,
+      buyMode: '1',
+      brokerUnlocked: false,
+      brokerOn: false,
+      brokerThreshold: 1.0,
+      autoContractUnlocked: false,
+      autoContractOn: false,
+      autoBuyUnlocked: false,
+      autoBuyOn: false,
+      soundOn: true,
+      overclockTime: 0,
+      overclockCooldown: 0,
+      contract: { mineral: 'copper', qty: 20, rewardMult: 1.45 },
+      lastSave: Date.now()
+    };
+  }
+
+  let state = defaultState();
+  let uiTab = 'mine';
+  let combo = 1.0;
+  let comboTimer = 0;
+  let drillTimer = 0;
+  let autoSellTimer = 0;
+  let autoBuyTimer = 0;
+  let saveTimer = 0;
+  let uiRefreshTimer = 0;
+
+  // ---- SOUND & HAPTICS ----
+  let audioCtx = null;
+  function ensureAudio() {
+    if (!audioCtx && state.soundOn) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+  }
+
+  function playTone(freq, dur = 0.06, type = 'triangle', gainVal = 0.08, endFreq = null) {
+    if (!state.soundOn) return;
+    try {
+      ensureAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (endFreq !== null) osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + dur);
+      gain.gain.setValueAtTime(gainVal, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + dur);
+    } catch (_) {}
+  }
+
+  function sfxMine(crit) {
+    if (crit) {
+      playTone(540, 0.09, 'sine', 0.1, 880);
+    } else {
+      playTone(170 + Math.random() * 55, 0.055, 'square', 0.045, 70);
+    }
+    haptic(crit ? 22 : 10);
+  }
+  function sfxCash() {
+    playTone(620, 0.07, 'sine', 0.08, 920);
+    setTimeout(() => playTone(920, 0.09, 'sine', 0.07, 1240), 55);
+    haptic(18);
+  }
+  function sfxBuy() {
+    playTone(420, 0.06, 'triangle', 0.08, 630);
+    haptic(16);
+  }
+
+  function haptic(ms = 12) {
+    try {
+      if (window.AndroidBridge && typeof window.AndroidBridge.vibrate === 'function') {
+        window.AndroidBridge.vibrate(ms);
+      } else if (navigator.vibrate) {
+        navigator.vibrate(ms);
+      }
+    } catch (_) {}
+  }
+
+  // ---- FORMATTERS ----
+  function fmt(n) {
+    if (!Number.isFinite(n)) return '0';
+    const abs = Math.abs(n);
+    if (abs < 1000) return Math.floor(n).toLocaleString();
+    const units = ['K', 'M', 'B', 'T', 'Qa', 'Qi'];
+    let u = -1;
+    let v = abs;
+    while (v >= 1000 && u < units.length - 1) { v /= 1000; u++; }
+    const str = v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2);
+    return (n < 0 ? '-' : '') + str + units[u];
+  }
+
+  function fmtMoney(n) { return '$' + fmt(n); }
+  function fmtDec(n) { return n >= 100 ? fmt(n) : n.toFixed(1); }
+
+  function getMineral(id) { return MINERALS.find(m => m.id === id) || MINERALS[0]; }
+
+  function getGlobalMult() {
+    const shareMult = 1 + state.shares * 0.25;
+    const clockMult = state.overclockTime > 0 ? 2 : 1;
+    return shareMult * clockMult;
+  }
+
+  function getPickYield() {
+    return Math.pow(state.pickLv, 1.32) * (1 + state.scanLv * 0.2);
+  }
+
+  function getPickCost() {
+    return Math.floor(25 * Math.pow(1.62, state.pickLv - 1));
+  }
+
+  function getDrillRate() {
+    if (state.drillLv <= 0) return 0;
+    return state.drillLv * 1.15 * Math.pow(1.12, Math.max(0, state.drillLv - 1)) * (1 + state.scanLv * 0.15) * (state.overclockTime > 0 ? 2 : 1);
+  }
+
+  function getDrillCost() {
+    return Math.floor(40 * Math.pow(1.58, state.drillLv));
+  }
+
+  function getScanCost() {
+    return Math.floor(150 * Math.pow(2.05, state.scanLv));
+  }
+
+  function getMilestoneMult(lv) {
+    let m = 1;
+    if (lv >= 10) m *= 2;
+    if (lv >= 25) m *= 2;
+    if (lv >= 50) m *= 2;
+    if (lv >= 100) m *= 3;
+    return m;
+  }
+
+  function getNextMilestone(lv) {
+    if (lv < 10) return 10;
+    if (lv < 25) return 25;
+    if (lv < 50) return 50;
+    if (lv < 100) return 100;
+    return null;
+  }
+
+  function getBizCostForN(b, currentLv, n) {
+    const r = b.costMult;
+    const first = b.baseCost * Math.pow(r, currentLv);
+    if (n === 1) return Math.floor(first);
+    return Math.floor(first * ((Math.pow(r, n) - 1) / (r - 1)));
+  }
+
+  function getBizMaxBuy(b, currentLv, cash) {
+    const r = b.costMult;
+    const first = b.baseCost * Math.pow(r, currentLv);
+    if (cash < first) return { qty: 0, cost: Math.floor(first) };
+    const qty = Math.floor(Math.log(1 + (cash * (r - 1)) / first) / Math.log(r));
+    const safeQty = Math.max(1, Math.min(qty, 200));
+    return { qty: safeQty, cost: getBizCostForN(b, currentLv, safeQty) };
+  }
+
+  function getBizCycleIncome(b) {
+    const data = state.biz[b.id];
+    if (data.level <= 0) return 0;
+    const mgrBoost = data.manager ? 1.25 : 1.0;
+    return b.baseIncome * b.cycle * data.level * getMilestoneMult(data.level) * mgrBoost * getGlobalMult();
+  }
+
+  function getBizPerSec(b) {
+    const data = state.biz[b.id];
+    if (data.level <= 0 || !data.manager) return 0;
+    return getBizCycleIncome(b) / b.cycle;
+  }
+
+  function getTotalPassivePerSec() {
+    return BUSINESSES.reduce((sum, b) => sum + getBizPerSec(b), 0);
+  }
+
+  function getCurrentTier() {
+    let t = TIERS[0].name;
+    for (const tier of TIERS) {
+      if (state.lifetime >= tier.min) t = tier.name;
+    }
+    return t;
+  }
+
+  function getUnitPrice(mineralId) {
+    const m = getMineral(mineralId);
+    return m.base * (state.prices[mineralId] || 1.0) * getGlobalMult();
+  }
+
+  function getCargoStats() {
+    let count = 0;
+    let val = 0;
+    for (const m of MINERALS) {
+      const q = Math.floor(state.inv[m.id] || 0);
+      count += q;
+      val += q * getUnitPrice(m.id);
+    }
+    return { count, val };
+  }
+
+  function addCash(amount) {
+    if (amount <= 0) return;
+    state.cash += amount;
+    state.lifetime += amount;
+  }
+
+  // ---- TOAST ----
+  let toastTimeout = null;
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => el.classList.remove('show'), 2100);
+  }
+
+  // ---- CONTRACTS ----
+  function generateContract() {
+    const unlockedList = MINERALS.filter(m => state.unlocked[m.id]);
+    const pick = unlockedList[Math.floor(Math.random() * unlockedList.length)] || MINERALS[0];
+    const qty = Math.max(12, Math.floor((14 + state.pickLv * 6 + state.drillLv * 8) * (0.7 + Math.random() * 0.6)));
+    const rewardMult = 1.35 + Math.random() * 0.3;
+    state.contract = { mineral: pick.id, qty, rewardMult };
+  }
+
+  function getContractValue() {
+    const c = state.contract;
+    const m = getMineral(c.mineral);
+    return Math.floor(m.base * c.qty * c.rewardMult * getGlobalMult());
+  }
+
+  function fulfillContract(silent = false) {
+    const c = state.contract;
+    const have = Math.floor(state.inv[c.mineral] || 0);
+    if (have < c.qty) return false;
+    state.inv[c.mineral] -= c.qty;
+    const payout = getContractValue();
+    addCash(payout);
+    if (!silent) {
+      sfxCash();
+      toast(`Contract delivered! +${fmtMoney(payout)}`);
+    }
+    generateContract();
+    renderMarket();
+    return true;
+  }
+
+  // ---- CANVAS MINING ENGINE ----
+  const canvas = document.getElementById('mine-canvas');
+  const ctx = canvas.getContext('2d');
+  let cw = 360, ch = 320;
+  let shakeTime = 0;
+  let swingAnim = 0;
+  let particles = [];
+  let floaters = [];
+  let veinSeeds = [];
+
+  function resizeCanvas() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cw = Math.max(240, rect.width);
+    ch = Math.max(240, rect.height);
+    canvas.width = cw * dpr;
+    canvas.height = ch * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function buildVeinSeeds() {
+    veinSeeds = [];
+    for (let i = 0; i < 14; i++) {
+      const ang = (i / 14) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
+      const dist = 24 + Math.random() * 48;
+      veinSeeds.push({
+        x: Math.cos(ang) * dist,
+        y: Math.sin(ang) * dist * 0.85,
+        r: 4 + Math.random() * 7,
+        rot: Math.random() * Math.PI
+      });
+    }
+  }
+  buildVeinSeeds();
+
+  function spawnParticles(x, y, color, count = 8) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 70 + Math.random() * 190;
+      particles.push({
+        x, y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 90,
+        size: 3 + Math.random() * 4,
+        color,
+        life: 0.45 + Math.random() * 0.25,
+        maxLife: 0.7
+      });
+    }
+  }
+
+  function spawnFloater(x, y, text, color = '#fbbf24') {
+    floaters.push({ x, y, text, color, life: 0.85, maxLife: 0.85 });
+  }
+
+  function mineOnce(isManual, x = null, y = null) {
+    const m = getMineral(state.activeMineral);
+    let yieldAmt = getPickYield();
+    let crit = false;
+    if (isManual) {
+      combo = Math.min(3.0, +(combo + 0.12).toFixed(2));
+      comboTimer = 1.6;
+      yieldAmt *= combo * (state.overclockTime > 0 ? 2 : 1);
+      const critChance = 0.06 + state.scanLv * 0.03;
+      if (Math.random() < critChance) {
+        crit = true;
+        yieldAmt *= 2.5;
+      }
+      swingAnim = 1.0;
+      shakeTime = crit ? 0.18 : 0.09;
+      sfxMine(crit);
+    }
+
+    state.inv[m.id] = (state.inv[m.id] || 0) + yieldAmt;
+    state.totalMined += yieldAmt;
+
+    const px = x ?? cw / 2;
+    const py = y ?? ch * 0.56;
+    spawnParticles(px, py, crit ? '#fde047' : m.vein, crit ? 14 : (isManual ? 8 : 3));
+    if (isManual) {
+      spawnFloater(px + (Math.random() - 0.5) * 26, py - 24,
+        (crit ? 'CRIT! +' : '+') + fmtDec(yieldAmt) + ' ' + m.name,
+        crit ? '#fde047' : '#eef2f7');
+    } else {
+      spawnFloater(cw / 2 + 56, ch * 0.46, '+' + fmtDec(yieldAmt), '#38bdf8');
+    }
+  }
+
+  function drawMineCanvas(dt) {
+    const m = getMineral(state.activeMineral);
+    ctx.save();
+
+    if (shakeTime > 0) {
+      shakeTime = Math.max(0, shakeTime - dt);
+      const s = shakeTime * 28;
+      ctx.translate((Math.random() - 0.5) * s, (Math.random() - 0.5) * s);
+    }
+
+    // Background strata gradient
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, ch);
+    bgGrad.addColorStop(0, '#0a0d13');
+    bgGrad.addColorStop(0.35, m.rock);
+    bgGrad.addColorStop(1, '#090b10');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, cw, ch);
+
+    // Subtle geological strata lines
+    ctx.strokeStyle = 'rgba(255,255,255,0.035)';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 9; i++) {
+      const yy = i * (ch / 8);
+      ctx.beginPath();
+      ctx.moveTo(0, yy);
+      for (let xx = 0; xx <= cw; xx += 40) {
+        ctx.lineTo(xx, yy + Math.sin(xx * 0.02 + i * 1.3) * 6);
+      }
+      ctx.stroke();
+    }
+
+    // Ambient headlamp glow
+    const cx = cw / 2;
+    const cy = ch * 0.57;
+    const glow = ctx.createRadialGradient(cx, cy - 20, 12, cx, cy, 170);
+    glow.addColorStop(0, m.vein + '44');
+    glow.addColorStop(0.5, m.color + '18');
+    glow.addColorStop(1, 'transparent');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, cw, ch);
+
+    // Ground platform shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + 72, 92, 18, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Central Ore Boulder
+    const squash = 1 - Math.sin(swingAnim * Math.PI) * 0.06;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(2 - squash, squash);
+
+    ctx.beginPath();
+    ctx.moveTo(-78, 12);
+    ctx.lineTo(-68, -44);
+    ctx.lineTo(-22, -74);
+    ctx.lineTo(36, -68);
+    ctx.lineTo(76, -26);
+    ctx.lineTo(72, 34);
+    ctx.lineTo(30, 68);
+    ctx.lineTo(-34, 66);
+    ctx.closePath();
+
+    const rockGrad = ctx.createLinearGradient(-70, -70, 70, 70);
+    rockGrad.addColorStop(0, '#3c4352');
+    rockGrad.addColorStop(0.45, m.rock);
+    rockGrad.addColorStop(1, '#12161d');
+    ctx.fillStyle = rockGrad;
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+    ctx.stroke();
+
+    // Glowing mineral veins
+    for (const v of veinSeeds) {
+      ctx.save();
+      ctx.translate(v.x, v.y);
+      ctx.rotate(v.rot);
+      ctx.fillStyle = m.vein;
+      ctx.shadowColor = m.vein;
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.moveTo(-v.r, 0);
+      ctx.lineTo(0, -v.r * 0.65);
+      ctx.lineTo(v.r, 0);
+      ctx.lineTo(0, v.r * 0.65);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Rock highlight facet
+    ctx.fillStyle = 'rgba(255,255,255,0.06)';
+    ctx.beginPath();
+    ctx.moveTo(-22, -74);
+    ctx.lineTo(36, -68);
+    ctx.lineTo(8, -22);
+    ctx.lineTo(-42, -26);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+
+    // Auto-Drill Rig graphic on right side if owned
+    if (state.drillLv > 0) {
+      const pulse = Math.sin(performance.now() * 0.025) * 3;
+      const dx = cx + 82 + pulse;
+      const dy = cy - 12;
+      ctx.save();
+      ctx.fillStyle = '#334155';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(dx, dy - 16, 36, 32);
+      ctx.strokeRect(dx, dy - 16, 36, 32);
+      // Laser beam
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+      ctx.lineWidth = 3 + Math.sin(performance.now() * 0.04) * 1.2;
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.moveTo(dx, dy);
+      ctx.lineTo(cx + 42, dy + 4);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Animated Pickaxe on left side
+    if (swingAnim > 0) {
+      swingAnim = Math.max(0, swingAnim - dt * 5.2);
+    }
+    const swingAngle = -0.65 + Math.sin(swingAnim * Math.PI) * 1.15;
+    ctx.save();
+    ctx.translate(cx - 72, cy + 16);
+    ctx.rotate(swingAngle);
+    // Handle
+    ctx.fillStyle = '#a16207';
+    ctx.fillRect(-4, -68, 8, 76);
+    // Pick head
+    ctx.fillStyle = state.pickLv >= 5 ? '#38bdf8' : state.pickLv >= 3 ? '#e2e8f0' : '#94a3b8';
+    ctx.beginPath();
+    ctx.moveTo(-26, -62);
+    ctx.quadraticCurveTo(0, -78, 28, -56);
+    ctx.lineTo(18, -52);
+    ctx.quadraticCurveTo(0, -64, -18, -54);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life -= dt;
+      if (p.life <= 0) { particles.splice(i, 1); continue; }
+      p.vy += 420 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+    }
+    ctx.globalAlpha = 1;
+
+    // Floating popups
+    ctx.font = '800 14px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.textAlign = 'center';
+    for (let i = floaters.length - 1; i >= 0; i--) {
+      const f = floaters[i];
+      f.life -= dt;
+      if (f.life <= 0) { floaters.splice(i, 1); continue; }
+      f.y -= 48 * dt;
+      ctx.globalAlpha = Math.max(0, f.life / f.maxLife);
+      ctx.fillStyle = '#000';
+      ctx.fillText(f.text, f.x + 1, f.y + 1);
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, f.x, f.y);
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
+  // ---- MARKET SIMULATION ----
+  function tickMarket() {
+    for (const m of MINERALS) {
+      const cur = state.prices[m.id] || 1.0;
+      const drift = (1.0 - cur) * 0.22;
+      const shock = (Math.random() - 0.49) * 0.28;
+      const next = Math.max(0.72, Math.min(1.48, cur + drift + shock));
+      state.prices[m.id] = +next.toFixed(3);
+      const h = state.history[m.id] || [];
+      h.push(next);
+      if (h.length > 10) h.shift();
+      state.history[m.id] = h;
+    }
+    state.marketTimer = 8;
+  }
+
+  function makeSparklineSvg(arr, color) {
+    if (!arr || arr.length < 2) return '';
+    const w = 78, h = 24;
+    const min = 0.68, max = 1.52;
+    const pts = arr.map((v, i) => {
+      const x = (i / (arr.length - 1)) * w;
+      const y = h - ((v - min) / (max - min)) * (h - 4) - 2;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(' ');
+    return `<svg class="sparkline" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+      <line x1="0" y1="${(h - ((1 - min)/(max-min))*(h-4) - 2).toFixed(1)}" x2="${w}" y2="${(h - ((1 - min)/(max-min))*(h-4) - 2).toFixed(1)}" stroke="rgba(255,255,255,0.12)" stroke-dasharray="2,2" />
+      <polyline fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" points="${pts}" />
+    </svg>`;
+  }
+
+  // ---- RENDERING ----
+  function renderHUD() {
+    document.getElementById('hud-cash').textContent = fmtMoney(state.cash);
+    const passive = getTotalPassivePerSec();
+    document.getElementById('hud-rate').textContent = `+${fmtMoney(passive)}/s`;
+    document.getElementById('hud-tier').textContent = getCurrentTier();
+    const sharesEl = document.getElementById('hud-shares');
+    if (state.shares > 0) {
+      sharesEl.style.display = 'inline-block';
+      sharesEl.textContent = `${state.shares} Shares (+${state.shares * 25}%)`;
+    } else {
+      sharesEl.style.display = 'none';
+    }
+
+    const clockBtn = document.getElementById('btn-overclock');
+    const clockBar = document.getElementById('overclock-bar');
+    if (state.overclockTime > 0) {
+      clockBtn.classList.add('active');
+      clockBtn.textContent = Math.ceil(state.overclockTime) + 's';
+      clockBar.classList.add('show');
+      clockBar.textContent = `⚡ OVERCLOCK ACTIVE: 2x PRODUCTION & MINING (${Math.ceil(state.overclockTime)}s)`;
+    } else if (state.overclockCooldown > 0) {
+      clockBtn.classList.remove('active');
+      clockBtn.textContent = Math.ceil(state.overclockCooldown);
+      clockBar.classList.remove('show');
+    } else {
+      clockBtn.classList.remove('active');
+      clockBtn.textContent = '⚡';
+      clockBar.classList.remove('show');
+    }
+
+    // Notification dots
+    const cargo = getCargoStats();
+    const dotMarket = document.getElementById('dot-market');
+    const contractReady = Math.floor(state.inv[state.contract.mineral] || 0) >= state.contract.qty;
+    if (contractReady || (cargo.count >= 15 && cargo.val >= Math.max(50, state.cash * 0.25))) {
+      dotMarket.classList.add('show');
+      dotMarket.textContent = contractReady ? '★' : '!';
+    } else {
+      dotMarket.classList.remove('show');
+    }
+
+    let affordableBiz = 0;
+    for (const b of BUSINESSES) {
+      const cost = getBizCostForN(b, state.biz[b.id].level, 1);
+      if (state.cash >= cost) affordableBiz++;
+    }
+    const dotEmp = document.getElementById('dot-empire');
+    if (affordableBiz > 0) {
+      dotEmp.classList.add('show');
+      dotEmp.textContent = affordableBiz;
+    } else {
+      dotEmp.classList.remove('show');
+    }
+  }
+
+  function renderMine() {
+    const m = getMineral(state.activeMineral);
+    document.getElementById('stage-mineral-name').textContent = m.layer;
+    document.getElementById('stage-layer-sub').textContent = `Depth ${m.depth}m • ${fmtMoney(m.base * getGlobalMult())} base`;
+    const activeIdx = MINERALS.findIndex(x => x.id === state.activeMineral);
+    document.getElementById('strata-active-label').textContent = `Layer ${activeIdx + 1}`;
+
+    const comboEl = document.getElementById('combo-pill');
+    if (combo > 1.05) {
+      comboEl.textContent = `🔥 x${combo.toFixed(1)}`;
+      comboEl.classList.add('show');
+    } else {
+      comboEl.classList.remove('show');
+    }
+
+    const cargo = getCargoStats();
+    document.getElementById('cargo-pill').textContent = `📦 ${fmt(cargo.count)} ore (${fmtMoney(cargo.val)})`;
+
+    // Strata Grid
+    const grid = document.getElementById('strata-grid');
+    grid.innerHTML = '';
+    MINERALS.forEach(min => {
+      const unlocked = !!state.unlocked[min.id];
+      const div = document.createElement('div');
+      div.className = 'strata-chip' + (state.activeMineral === min.id ? ' selected' : '') + (!unlocked ? ' locked' : '');
+      div.innerHTML = `
+        <div class="strata-dot" style="background:${min.vein};box-shadow:0 0 8px ${min.color}66;"></div>
+        <div class="strata-name">${min.name}</div>
+        <div class="strata-sub">${unlocked ? fmtMoney(min.base) + '/ore' : '🔒 ' + fmtMoney(min.unlockCost)}</div>
+      `;
+      div.onclick = () => {
+        if (unlocked) {
+          state.activeMineral = min.id;
+          buildVeinSeeds();
+          renderMine();
+          toast(`Moved to ${min.layer}`);
+        } else if (state.cash >= min.unlockCost) {
+          state.cash -= min.unlockCost;
+          state.unlocked[min.id] = true;
+          state.activeMineral = min.id;
+          buildVeinSeeds();
+          sfxBuy();
+          toast(`Unlocked ${min.layer}!`);
+          renderAll();
+        } else {
+          toast(`Need ${fmtMoney(min.unlockCost)} to unlock ${min.name}`);
+        }
+      };
+      grid.appendChild(div);
+    });
+
+    // Upgrades
+    const pickIdx = Math.min(PICK_NAMES.length - 1, Math.floor((state.pickLv - 1) / 3));
+    document.getElementById('pick-name').textContent = PICK_NAMES[pickIdx];
+    document.getElementById('pick-lv').textContent = `Lv ${state.pickLv}`;
+    document.getElementById('pick-desc').textContent = `${fmtDec(getPickYield())} ore / tap`;
+    const pCost = getPickCost();
+    const pBtn = document.getElementById('btn-upgrade-pick');
+    pBtn.textContent = fmtMoney(pCost);
+    pBtn.disabled = state.cash < pCost;
+
+    document.getElementById('drill-lv').textContent = `Lv ${state.drillLv}`;
+    document.getElementById('drill-desc').textContent = `Auto-mines ${fmtDec(getDrillRate())} cycles/s`;
+    const dCost = getDrillCost();
+    const dBtn = document.getElementById('btn-upgrade-drill');
+    dBtn.textContent = fmtMoney(dCost);
+    dBtn.disabled = state.cash < dCost;
+
+    document.getElementById('scan-lv').textContent = `Lv ${state.scanLv}`;
+    document.getElementById('scan-desc').textContent = `+${state.scanLv * 20}% yield • ${(6 + state.scanLv * 3)}% crit`;
+    const sCost = getScanCost();
+    const sBtn = document.getElementById('btn-upgrade-scan');
+    sBtn.textContent = fmtMoney(sCost);
+    sBtn.disabled = state.cash < sCost;
+  }
+
+  function renderMarket() {
+    const cargo = getCargoStats();
+    document.getElementById('market-total-val').textContent = fmtMoney(cargo.val);
+    document.getElementById('market-timer').textContent = `Prices shift in ${Math.ceil(state.marketTimer)}s`;
+    document.getElementById('btn-sell-all').disabled = cargo.count <= 0;
+
+    // Contract
+    const c = state.contract;
+    const cm = getMineral(c.mineral);
+    const have = Math.floor(state.inv[c.mineral] || 0);
+    const pct = Math.min(100, (have / c.qty) * 100);
+    document.getElementById('contract-title').textContent = `${cm.icon} Deliver ${fmt(c.qty)} ${cm.name}`;
+    document.getElementById('contract-desc').textContent = `Have ${fmt(have)} / ${fmt(c.qty)} • Payout ${fmtMoney(getContractValue())}`;
+    document.getElementById('contract-progress').style.width = pct + '%';
+    const cBtn = document.getElementById('btn-claim-contract');
+    cBtn.disabled = have < c.qty;
+
+    // Mineral cards
+    const list = document.getElementById('market-list');
+    list.innerHTML = '';
+    for (const m of MINERALS) {
+      if (!state.unlocked[m.id] && (state.inv[m.id] || 0) < 1) continue;
+      const mult = state.prices[m.id] || 1.0;
+      const pctDiff = Math.round((mult - 1) * 100);
+      const cls = pctDiff > 2 ? 'price-up' : pctDiff < -2 ? 'price-down' : 'price-flat';
+      const sign = pctDiff > 0 ? '+' : '';
+      const unitP = getUnitPrice(m.id);
+      const qty = Math.floor(state.inv[m.id] || 0);
+      const sparkColor = pctDiff >= 0 ? '#2dd47a' : '#ff5c6c';
+
+      const card = document.createElement('div');
+      card.className = 'card mineral-card';
+      card.innerHTML = `
+        <div class="mineral-top">
+          <div class="mineral-id">
+            <div class="mineral-swatch" style="background:${m.rock};box-shadow:inset 0 0 12px ${m.color}66;">${m.icon}</div>
+            <div>
+              <div style="font-size:14px;font-weight:800;">${m.name}</div>
+              <div style="font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;">${fmtMoney(unitP)} / ore <span class="price-change ${cls}">${sign}${pctDiff}%</span></div>
+            </div>
+          </div>
+          ${makeSparklineSvg(state.history[m.id], sparkColor)}
+        </div>
+        <div class="mineral-bottom">
+          <div style="font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;">Owned: <span style="color:var(--cyan)">${fmt(qty)}</span> • Worth <span style="color:var(--green)">${fmtMoney(qty * unitP)}</span></div>
+          <button class="btn btn-green btn-sm" data-sell="${m.id}" ${qty <= 0 ? 'disabled' : ''}>Sell</button>
+        </div>
+      `;
+      card.querySelector('[data-sell]').onclick = () => sellMineral(m.id);
+      list.appendChild(card);
+    }
+  }
+
+  function renderEmpire() {
+    document.querySelectorAll('#buy-mode-group .pill-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.mode === state.buyMode);
+    });
+
+    const list = document.getElementById('empire-list');
+    list.innerHTML = '';
+    for (const b of BUSINESSES) {
+      const data = state.biz[b.id];
+      const nextMs = getNextMilestone(data.level);
+      let buyQty = 1, buyCost = 0;
+      if (state.buyMode === '1') {
+        buyQty = 1;
+        buyCost = getBizCostForN(b, data.level, 1);
+      } else if (state.buyMode === '10') {
+        buyQty = 10;
+        buyCost = getBizCostForN(b, data.level, 10);
+      } else {
+        const res = getBizMaxBuy(b, data.level, state.cash);
+        buyQty = Math.max(1, res.qty);
+        buyCost = res.cost;
+      }
+
+      const cycleInc = data.level > 0 ? getBizCycleIncome(b) : b.baseIncome * b.cycle * getGlobalMult();
+      const perSec = data.level > 0 ? getBizPerSec(b) : 0;
+
+      const card = document.createElement('div');
+      card.className = 'card biz-card' + (data.level > 0 ? ' owned' : '');
+      card.innerHTML = `
+        <div class="biz-header">
+          <div class="biz-icon">${b.icon}</div>
+          <div style="flex:1;min-width:0;">
+            <div class="biz-title">
+              <span>${b.name}</span>
+              <span class="lv-badge">Lv ${data.level}</span>
+            </div>
+            <div class="biz-stats">
+              ${data.manager ? `<span style="color:var(--green)">● AUTO (${fmtMoney(perSec)}/s)</span>` : `Manual • ${fmtMoney(cycleInc)} / ${b.cycle}s`}
+            </div>
+            ${nextMs ? `<div class="milestone-dots">Next boost at Lv ${nextMs} (x${nextMs===100?3:2} profit)</div>` : '<div class="milestone-dots">★ Max milestone reached</div>'}
+          </div>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="biz-prog-${b.id}" style="width:${Math.min(100, (data.progress / b.cycle) * 100)}%"></div>
+        </div>
+        <div class="biz-actions">
+          <button class="btn btn-gold btn-sm" data-buy="${b.id}" ${state.cash < buyCost ? 'disabled' : ''}>
+            ${data.level === 0 ? 'Acquire' : `Buy x${buyQty}`} (${fmtMoney(buyCost)})
+          </button>
+          ${data.level > 0 && !data.manager ? `<button class="btn btn-blue btn-sm" data-mgr="${b.id}" ${state.cash < b.managerCost ? 'disabled' : ''}>👔 ${b.managerName.split(' ')[1]} (${fmtMoney(b.managerCost)})</button>` : ''}
+          ${data.level > 0 && !data.manager ? `<button class="btn btn-green btn-sm" data-run="${b.id}" ${data.progress > 0 ? 'disabled' : ''}>${data.progress > 0 ? 'Running' : 'Collect'}</button>` : ''}
+        </div>
+      `;
+
+      card.querySelector('[data-buy]').onclick = () => {
+        if (state.cash < buyCost) return;
+        state.cash -= buyCost;
+        const prevLv = data.level;
+        data.level += buyQty;
+        sfxBuy();
+        if (prevLv === 0) toast(`Acquired ${b.name}!`);
+        else if (getMilestoneMult(data.level) > getMilestoneMult(prevLv)) toast(`🎉 Milestone Boost unlocked for ${b.name}!`);
+        renderAll();
+      };
+
+      const mgrBtn = card.querySelector('[data-mgr]');
+      if (mgrBtn) {
+        mgrBtn.onclick = () => {
+          if (state.cash < b.managerCost) return;
+          state.cash -= b.managerCost;
+          data.manager = true;
+          sfxCash();
+          toast(`${b.managerName} now automates ${b.name}!`);
+          renderAll();
+        };
+      }
+
+      const runBtn = card.querySelector('[data-run]');
+      if (runBtn) {
+        runBtn.onclick = () => {
+          if (data.progress <= 0) {
+            data.progress = 0.01;
+            sfxBuy();
+            renderEmpire();
+          }
+        };
+      }
+
+      list.appendChild(card);
+    }
+  }
+
+  function renderAuto() {
+    document.getElementById('stat-lifetime').textContent = fmtMoney(state.lifetime);
+    document.getElementById('stat-mined').textContent = fmt(state.totalMined);
+    document.getElementById('stat-passive').textContent = `${fmtMoney(getTotalPassivePerSec())}/s`;
+    document.getElementById('stat-mult').textContent = `x${getGlobalMult().toFixed(2)}`;
+
+    // Smart Broker
+    const brokerAct = document.getElementById('broker-action');
+    const brokerTh = document.getElementById('broker-thresholds');
+    if (!state.brokerUnlocked) {
+      brokerTh.style.display = 'none';
+      brokerAct.innerHTML = `<button class="btn btn-gold btn-sm" id="btn-unlock-broker" ${state.cash < 500 ? 'disabled' : ''}>Unlock $500</button>`;
+      brokerAct.querySelector('button').onclick = () => {
+        if (state.cash < 500) return;
+        state.cash -= 500;
+        state.brokerUnlocked = true;
+        state.brokerOn = true;
+        sfxCash();
+        toast('Smart Market Broker unlocked!');
+        renderAuto();
+      };
+    } else {
+      brokerTh.style.display = 'flex';
+      brokerAct.innerHTML = `<label class="switch"><input type="checkbox" ${state.brokerOn ? 'checked' : ''}><span class="slider"></span></label>`;
+      brokerAct.querySelector('input').onchange = (e) => { state.brokerOn = e.target.checked; };
+      document.querySelectorAll('#broker-thresholds .threshold-btn').forEach(btn => {
+        btn.classList.toggle('active', parseFloat(btn.dataset.th) === state.brokerThreshold);
+      });
+    }
+
+    // Auto Contract
+    const acAct = document.getElementById('autocontract-action');
+    if (!state.autoContractUnlocked) {
+      acAct.innerHTML = `<button class="btn btn-gold btn-sm" ${state.cash < 2500 ? 'disabled' : ''}>Unlock $2.5K</button>`;
+      acAct.querySelector('button').onclick = () => {
+        if (state.cash < 2500) return;
+        state.cash -= 2500;
+        state.autoContractUnlocked = true;
+        state.autoContractOn = true;
+        sfxCash();
+        toast('Auto-Contracts enabled!');
+        renderAuto();
+      };
+    } else {
+      acAct.innerHTML = `<label class="switch"><input type="checkbox" ${state.autoContractOn ? 'checked' : ''}><span class="slider"></span></label>`;
+      acAct.querySelector('input').onchange = (e) => { state.autoContractOn = e.target.checked; };
+    }
+
+    // Auto Buy
+    const abAct = document.getElementById('autobuy-action');
+    if (!state.autoBuyUnlocked) {
+      abAct.innerHTML = `<button class="btn btn-gold btn-sm" ${state.cash < 15000 ? 'disabled' : ''}>Unlock $15K</button>`;
+      abAct.querySelector('button').onclick = () => {
+        if (state.cash < 15000) return;
+        state.cash -= 15000;
+        state.autoBuyUnlocked = true;
+        state.autoBuyOn = true;
+        sfxCash();
+        toast('Auto-Expand Director hired!');
+        renderAuto();
+      };
+    } else {
+      abAct.innerHTML = `<label class="switch"><input type="checkbox" ${state.autoBuyOn ? 'checked' : ''}><span class="slider"></span></label>`;
+      abAct.querySelector('input').onchange = (e) => { state.autoBuyOn = e.target.checked; };
+    }
+
+    // Managers summary
+    const managedCount = BUSINESSES.filter(b => state.biz[b.id].manager).length;
+    document.getElementById('managers-summary').textContent = `${managedCount} / ${BUSINESSES.length} businesses automated`;
+    const nextHire = BUSINESSES.find(b => state.biz[b.id].level > 0 && !state.biz[b.id].manager);
+    const hireBtn = document.getElementById('btn-hire-all');
+    if (nextHire) {
+      hireBtn.textContent = `Hire (${fmtMoney(nextHire.managerCost)})`;
+      hireBtn.disabled = state.cash < nextHire.managerCost;
+      hireBtn.onclick = () => {
+        if (state.cash < nextHire.managerCost) return;
+        state.cash -= nextHire.managerCost;
+        state.biz[nextHire.id].manager = true;
+        sfxCash();
+        toast(`${nextHire.managerName} hired!`);
+        renderAll();
+      };
+    } else {
+      hireBtn.textContent = managedCount === BUSINESSES.length ? 'All Hired' : 'Acquire Biz';
+      hireBtn.disabled = true;
+    }
+
+    // Prestige / IPO
+    const pendingShares = Math.floor(Math.sqrt(state.lifetime / 100000));
+    const gainShares = Math.max(0, pendingShares - state.shares);
+    const ipoBtn = document.getElementById('btn-ipo');
+    if (gainShares > 0) {
+      document.getElementById('ipo-desc').textContent = `Take TerraCorp public now to claim +${gainShares} Equity Shares (permanent +${gainShares * 25}% profit boost)!`;
+      ipoBtn.textContent = `Launch IPO (+${gainShares} Shares)`;
+      ipoBtn.disabled = false;
+    } else {
+      const nextTarget = Math.pow(state.shares + 1, 2) * 100000;
+      document.getElementById('ipo-desc').textContent = `Earn ${fmtMoney(nextTarget)} lifetime to unlock your next Equity Share (+25% permanent global multiplier each).`;
+      ipoBtn.textContent = `Next IPO at ${fmtMoney(nextTarget)}`;
+      ipoBtn.disabled = true;
+    }
+  }
+
+  function renderAll() {
+    renderHUD();
+    if (uiTab === 'mine') renderMine();
+    if (uiTab === 'market') renderMarket();
+    if (uiTab === 'empire') renderEmpire();
+    if (uiTab === 'auto') renderAuto();
+  }
+
+  // ---- ACTIONS ----
+  function sellMineral(id, silent = false) {
+    const qty = Math.floor(state.inv[id] || 0);
+    if (qty <= 0) return 0;
+    const payout = qty * getUnitPrice(id);
+    state.inv[id] -= qty;
+    addCash(payout);
+    if (!silent) {
+      sfxCash();
+      toast(`Sold ${fmt(qty)} ${getMineral(id).name} for ${fmtMoney(payout)}`);
+      renderAll();
+    }
+    return payout;
+  }
+
+  function sellAllMinerals() {
+    let total = 0;
+    for (const m of MINERALS) {
+      total += sellMineral(m.id, true);
+    }
+    if (total > 0) {
+      sfxCash();
+      toast(`Sold all cargo for ${fmtMoney(total)}!`);
+      renderAll();
+    }
+  }
+
+  // ---- SAVE / LOAD ----
+  function saveGame() {
+    try {
+      state.lastSave = Date.now();
+      localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+    } catch (_) {}
+  }
+
+  function loadGame() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      const base = defaultState();
+      state = {
+        ...base,
+        ...saved,
+        unlocked: { ...base.unlocked, ...(saved.unlocked || {}) },
+        inv: { ...base.inv, ...(saved.inv || {}) },
+        prices: { ...base.prices, ...(saved.prices || {}) },
+        history: { ...base.history, ...(saved.history || {}) },
+        biz: { ...base.biz, ...(saved.biz || {}) },
+        contract: saved.contract || base.contract
+      };
+      // Offline earnings
+      const awaySec = Math.min(8 * 3600, Math.floor((Date.now() - (state.lastSave || Date.now())) / 1000));
+      if (awaySec >= 15) {
+        const passive = getTotalPassivePerSec() * awaySec * 0.65;
+        const drillVal = state.drillLv > 0 ? getDrillRate() * getPickYield() * getMineral(state.activeMineral).base * getGlobalMult() * awaySec * 0.35 : 0;
+        const earned = Math.floor(passive + drillVal);
+        if (earned > 0) {
+          addCash(earned);
+          showModal(
+            'Welcome Back!',
+            `Your empire ran automatically for ${awaySec >= 3600 ? Math.floor(awaySec/3600)+'h ' : ''}${Math.floor((awaySec%3600)/60)}m ${awaySec%60}s.`,
+            `+${fmtMoney(earned)}`
+          );
+        }
+      }
+    } catch (_) {}
+  }
+
+  function showModal(title, text, big) {
+    document.getElementById('modal-title').textContent = title;
+    document.getElementById('modal-text').textContent = text;
+    document.getElementById('modal-big').textContent = big;
+    document.getElementById('modal').classList.add('show');
+  }
+
+  // ---- WIRE EVENTS ----
+  document.querySelectorAll('.nav-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      uiTab = btn.dataset.tab;
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b === btn));
+      document.querySelectorAll('.tab-view').forEach(v => v.classList.toggle('active', v.id === 'tab-' + uiTab));
+      if (uiTab === 'mine') resizeCanvas();
+      renderAll();
+    });
+  });
+
+  document.getElementById('cargo-pill').addEventListener('click', (e) => {
+    e.stopPropagation();
+    document.querySelector('.nav-btn[data-tab="market"]').click();
+  });
+
+  const stage = document.getElementById('canvas-stage');
+  stage.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('.cargo-pill')) return;
+    const rect = canvas.getBoundingClientRect();
+    mineOnce(true, e.clientX - rect.left, e.clientY - rect.top);
+    renderHUD();
+    const cargo = getCargoStats();
+    document.getElementById('cargo-pill').textContent = `📦 ${fmt(cargo.count)} ore (${fmtMoney(cargo.val)})`;
+    const comboEl = document.getElementById('combo-pill');
+    if (combo > 1.05) {
+      comboEl.textContent = `🔥 x${combo.toFixed(1)}`;
+      comboEl.classList.add('show');
+    }
+  });
+
+  document.getElementById('btn-upgrade-pick').onclick = () => {
+    const cost = getPickCost();
+    if (state.cash < cost) return;
+    state.cash -= cost;
+    state.pickLv++;
+    sfxBuy();
+    renderAll();
+  };
+
+  document.getElementById('btn-upgrade-drill').onclick = () => {
+    const cost = getDrillCost();
+    if (state.cash < cost) return;
+    state.cash -= cost;
+    state.drillLv++;
+    sfxBuy();
+    toast(state.drillLv === 1 ? 'Auto-Drill Rig installed!' : `Auto-Drill upgraded to Lv ${state.drillLv}`);
+    renderAll();
+  };
+
+  document.getElementById('btn-upgrade-scan').onclick = () => {
+    const cost = getScanCost();
+    if (state.cash < cost) return;
+    state.cash -= cost;
+    state.scanLv++;
+    sfxBuy();
+    renderAll();
+  };
+
+  document.getElementById('btn-sell-all').onclick = sellAllMinerals;
+  document.getElementById('btn-claim-contract').onclick = () => fulfillContract(false);
+
+  document.querySelectorAll('#buy-mode-group .pill-btn').forEach(btn => {
+    btn.onclick = () => {
+      state.buyMode = btn.dataset.mode;
+      renderEmpire();
+    };
+  });
+
+  document.querySelectorAll('#broker-thresholds .threshold-btn').forEach(btn => {
+    btn.onclick = () => {
+      state.brokerThreshold = parseFloat(btn.dataset.th);
+      renderAuto();
+    };
+  });
+
+  document.getElementById('btn-overclock').onclick = () => {
+    if (state.overclockTime > 0 || state.overclockCooldown > 0) return;
+    state.overclockTime = 30;
+    state.overclockCooldown = 90;
+    sfxCash();
+    toast('⚡ Overclock ON: 2x speed for 30s!');
+    renderAll();
+  };
+
+  document.getElementById('btn-sound').onclick = () => {
+    state.soundOn = !state.soundOn;
+    const btn = document.getElementById('btn-sound');
+    btn.textContent = state.soundOn ? '🔊' : '🔇';
+    btn.classList.toggle('active', state.soundOn);
+  };
+
+  document.getElementById('btn-save').onclick = () => { saveGame(); toast('Game saved!'); };
+
+  document.getElementById('btn-reset').onclick = () => {
+    if (confirm('Reset all progress and start a brand new empire?')) {
+      localStorage.removeItem(SAVE_KEY);
+      state = defaultState();
+      buildVeinSeeds();
+      toast('Progress reset');
+      renderAll();
+    }
+  };
+
+  document.getElementById('btn-ipo').onclick = () => {
+    const pendingShares = Math.floor(Math.sqrt(state.lifetime / 100000));
+    const gainShares = Math.max(0, pendingShares - state.shares);
+    if (gainShares <= 0) return;
+    const keepShares = state.shares + gainShares;
+    const keepSound = state.soundOn;
+    const keepLifetime = state.lifetime;
+    state = defaultState();
+    state.shares = keepShares;
+    state.soundOn = keepSound;
+    state.lifetime = keepLifetime;
+    buildVeinSeeds();
+    saveGame();
+    sfxCash();
+    showModal('IPO Launched! 🚀', 'TerraCorp went public. All income & mineral prices are permanently boosted.', `+${gainShares} Shares`);
+    renderAll();
+  };
+
+  document.getElementById('modal-ok').onclick = () => {
+    document.getElementById('modal').classList.remove('show');
+  };
+
+  window.addEventListener('resize', resizeCanvas);
+  window.addEventListener('beforeunload', saveGame);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) saveGame();
+  });
+
+  // Expose safe hook for Android lifecycle pause
+  window.terracorpSave = saveGame;
+
+  // ---- MAIN LOOP ----
+  let lastFrame = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.1, (now - lastFrame) / 1000);
+    lastFrame = now;
+
+    // Combo decay
+    if (comboTimer > 0) {
+      comboTimer -= dt;
+      if (comboTimer <= 0) combo = 1.0;
+    }
+
+    // Overclock timers
+    if (state.overclockTime > 0) state.overclockTime = Math.max(0, state.overclockTime - dt);
+    else if (state.overclockCooldown > 0) state.overclockCooldown = Math.max(0, state.overclockCooldown - dt);
+
+    // Auto-Drill mining
+    if (state.drillLv > 0) {
+      drillTimer += dt * getDrillRate();
+      while (drillTimer >= 1.0) {
+        drillTimer -= 1.0;
+        mineOnce(false);
+      }
+    }
+
+    // Business cycles
+    for (const b of BUSINESSES) {
+      const data = state.biz[b.id];
+      if (data.level <= 0) continue;
+      if (data.manager || data.progress > 0) {
+        data.progress += dt * (state.overclockTime > 0 ? 1.5 : 1);
+        if (data.progress >= b.cycle) {
+          const payout = getBizCycleIncome(b);
+          addCash(payout);
+          data.progress = data.manager ? (data.progress - b.cycle) : 0;
+        }
+        const bar = document.getElementById('biz-prog-' + b.id);
+        if (bar && uiTab === 'empire') {
+          bar.style.width = Math.min(100, (data.progress / b.cycle) * 100) + '%';
+        }
+      }
+    }
+
+    // Market ticker
+    state.marketTimer -= dt;
+    if (state.marketTimer <= 0) {
+      tickMarket();
+      if (uiTab === 'market') renderMarket();
+    }
+
+    // Auto-contract & Smart Broker
+    autoSellTimer += dt;
+    if (autoSellTimer >= 1.0) {
+      autoSellTimer = 0;
+      if (state.autoContractUnlocked && state.autoContractOn) {
+        fulfillContract(true);
+      }
+      if (state.brokerUnlocked && state.brokerOn) {
+        for (const m of MINERALS) {
+          if (Math.floor(state.inv[m.id] || 0) >= 1 && (state.prices[m.id] || 1) >= state.brokerThreshold) {
+            sellMineral(m.id, true);
+          }
+        }
+      }
+    }
+
+    // Auto-Buy Director
+    autoBuyTimer += dt;
+    if (autoBuyTimer >= 2.0) {
+      autoBuyTimer = 0;
+      if (state.autoBuyUnlocked && state.autoBuyOn) {
+        let best = null;
+        let bestCost = Infinity;
+        for (const b of BUSINESSES) {
+          const c = getBizCostForN(b, state.biz[b.id].level, 1);
+          if (state.cash >= c && c < bestCost) {
+            best = b;
+            bestCost = c;
+          }
+        }
+        if (best) {
+          state.cash -= bestCost;
+          state.biz[best.id].level++;
+        }
+      }
+    }
+
+    // Draw Canvas when visible
+    if (uiTab === 'mine') {
+      drawMineCanvas(dt);
+    }
+
+    // Periodic UI & Save
+    uiRefreshTimer += dt;
+    if (uiRefreshTimer >= 0.25) {
+      uiRefreshTimer = 0;
+      renderHUD();
+      if (uiTab === 'mine') {
+        const cargo = getCargoStats();
+        document.getElementById('cargo-pill').textContent = `📦 ${fmt(cargo.count)} ore (${fmtMoney(cargo.val)})`;
+        const pBtn = document.getElementById('btn-upgrade-pick');
+        pBtn.disabled = state.cash < getPickCost();
+        const dBtn = document.getElementById('btn-upgrade-drill');
+        dBtn.disabled = state.cash < getDrillCost();
+        const sBtn = document.getElementById('btn-upgrade-scan');
+        sBtn.disabled = state.cash < getScanCost();
+      } else if (uiTab === 'market') {
+        document.getElementById('market-timer').textContent = `Prices shift in ${Math.ceil(state.marketTimer)}s`;
+      } else if (uiTab === 'empire') {
+        // Keep buy button affordability fresh
+        BUSINESSES.forEach(b => {
+          const data = state.biz[b.id];
+          const btn = document.querySelector(`[data-buy="${b.id}"]`);
+          if (btn) {
+            let cost = 0;
+            if (state.buyMode === '1') cost = getBizCostForN(b, data.level, 1);
+            else if (state.buyMode === '10') cost = getBizCostForN(b, data.level, 10);
+            else cost = getBizMaxBuy(b, data.level, state.cash).cost;
+            btn.disabled = state.cash < cost;
+          }
+          const mgr = document.querySelector(`[data-mgr="${b.id}"]`);
+          if (mgr) mgr.disabled = state.cash < b.managerCost;
+        });
+      }
+    }
+
+    saveTimer += dt;
+    if (saveTimer >= 5.0) {
+      saveTimer = 0;
+      saveGame();
+    }
+
+    requestAnimationFrame(loop);
+  }
+
+  // ---- INIT ----
+  loadGame();
+  document.getElementById('btn-sound').textContent = state.soundOn ? '🔊' : '🔇';
+  document.getElementById('btn-sound').classList.toggle('active', state.soundOn);
+  resizeCanvas();
+  renderAll();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
