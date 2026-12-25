@@ -1289,29 +1289,36 @@
   }
   buildCrystals();
 
+  const MAX_SHARDS = 45, MAX_RINGS = 6, MAX_FLOATERS = 14;
+  let drillFxCooldown = 0;
+
   function spawnImpact(x, y, m, crit, isManual) {
-    rings.push({ x, y, r: 8, maxR: crit ? 105 : 62, life: crit ? 0.36 : 0.24, maxLife: crit ? 0.36 : 0.24, color: crit ? '#fef08a' : m.glow });
-    const count = crit ? 18 : (isManual ? 10 : 4);
+    if (isManual) {
+      if (rings.length >= MAX_RINGS) rings.shift();
+      rings.push({ x, y, r: 8, maxR: crit ? 105 : 62, life: crit ? 0.36 : 0.24, maxLife: crit ? 0.36 : 0.24, color: crit ? '#fef08a' : m.glow });
+    }
+    const count = crit ? 14 : (isManual ? 8 : 3);
     for (let i = 0; i < count; i++) {
+      if (shards.length >= MAX_SHARDS) shards.shift();
       const ang = Math.random() * Math.PI * 2;
-      const spd = (crit ? 140 : 85) + Math.random() * 220;
+      const spd = (crit ? 140 : 85) + Math.random() * 200;
       shards.push({
         x, y,
         vx: Math.cos(ang) * spd,
         vy: Math.sin(ang) * spd - 120,
-        size: 3 + Math.random() * (crit ? 6 : 4),
+        size: 3 + Math.random() * (crit ? 5 : 3.5),
         rot: Math.random() * 6.28,
         vrot: (Math.random() - 0.5) * 14,
         color: i % 3 === 0 ? '#64748b' : (crit ? '#fde047' : m.vein),
-        life: 0.55 + Math.random() * 0.35,
-        maxLife: 0.9
+        life: 0.45 + Math.random() * 0.25,
+        maxLife: 0.7
       });
     }
   }
 
-  function mineOnce(isManual, tx = null, ty = null) {
+  function mineOnce(isManual, tx = null, ty = null, batchCycles = 1) {
     const m = getMineral(state.activeMineral);
-    let yieldAmt = getPickYield();
+    let yieldAmt = getPickYield() * batchCycles;
     let crit = false;
     if (isManual) {
       combo = Math.min(3.0, +(combo + 0.14).toFixed(2));
@@ -1331,9 +1338,16 @@
     state.inv[m.id] = (state.inv[m.id] || 0) + yieldAmt;
     state.totalMined += yieldAmt;
 
+    // Throttle visual effects for auto-drill so high levels stay at 60fps
+    if (!isManual) {
+      if (drillFxCooldown > 0) return;
+      drillFxCooldown = 0.28;
+    }
+
     const cx = cw / 2, cy = ch * 0.44;
     const px = tx ?? cx, py = ty ?? cy;
     spawnImpact(px, py, m, crit, isManual);
+    if (floaters.length >= MAX_FLOATERS) floaters.shift();
     if (isManual) {
       floaters.push({
         x: px + (Math.random() - 0.5) * 28,
@@ -1509,8 +1523,6 @@
       ctx.translate(c.x, c.y);
       ctx.rotate(c.rot);
       ctx.fillStyle = m.vein;
-      ctx.shadowColor = m.vein;
-      ctx.shadowBlur = 12;
       ctx.beginPath();
       ctx.moveTo(0, -c.w * 0.6);
       ctx.lineTo(c.len, 0);
