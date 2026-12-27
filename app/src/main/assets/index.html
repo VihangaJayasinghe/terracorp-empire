@@ -2085,7 +2085,11 @@
 
     if (state.drillLv > 0) {
       drillTimer += dt * getDrillRate();
-      while (drillTimer >= 1) { drillTimer -= 1; mineOnce(false); }
+      if (drillTimer >= 1) {
+        const cycles = Math.floor(drillTimer);
+        drillTimer -= cycles;
+        mineOnce(false, null, null, cycles);
+      }
     }
 
     for (const b of BUSINESSES) {
