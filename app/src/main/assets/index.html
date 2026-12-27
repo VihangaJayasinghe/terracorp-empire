@@ -52,7 +52,9 @@
 
     --text: #ffffff;
     --muted: #b7ccf0;
-    --top-h: 68px;
+    --safe-top: max(14px, env(safe-area-inset-top));
+    --top-h: 64px;
+    --hud-total: calc(var(--top-h) + var(--safe-top));
     --nav-h: 78px;
     --font-display: "Arial Rounded MT Bold", "Trebuchet MS", "Segoe UI Black", Roboto, system-ui, sans-serif;
     --font-body: "Trebuchet MS", "Segoe UI", Roboto, system-ui, sans-serif;
@@ -72,7 +74,7 @@
   html, body {
     height: 100%;
     width: 100%;
-    background: var(--bg-void);
+    background: var(--royal-deep);
     color: var(--text);
     font-family: var(--font-body);
     overflow: hidden;
@@ -82,12 +84,9 @@
   #game-root {
     position: relative;
     width: 100%;
-    max-width: 460px;
     height: 100%;
-    margin: 0 auto;
     background: var(--royal-deep);
     overflow: hidden;
-    box-shadow: 0 0 80px rgba(0, 0, 0, 0.9);
   }
 
   /* Subtle arena spotlight vignette */
@@ -120,15 +119,15 @@
     top: 0;
     left: 0;
     right: 0;
-    height: var(--top-h);
-    padding: 8px 10px 6px;
-    padding-top: max(8px, env(safe-area-inset-top));
+    height: var(--hud-total);
+    padding: 8px 10px 8px;
+    padding-top: var(--safe-top);
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 7px;
     z-index: 30;
-    background: linear-gradient(180deg, rgba(10, 24, 56, 0.94) 0%, rgba(10, 24, 56, 0.65) 75%, transparent 100%);
+    background: linear-gradient(180deg, rgba(10, 24, 56, 0.96) 0%, rgba(10, 24, 56, 0.72) 78%, transparent 100%);
     pointer-events: none;
   }
   .hud-bar > * { pointer-events: auto; }
@@ -276,7 +275,7 @@
 
   .overclock-ribbon {
     position: absolute;
-    top: calc(var(--top-h) + 2px);
+    top: calc(var(--hud-total) + 2px);
     left: 50%;
     transform: translateX(-50%) rotate(-1deg);
     z-index: 28;
@@ -331,7 +330,7 @@
   /* Arena-style floating header */
   .world-header {
     position: absolute;
-    top: calc(var(--top-h) + 6px);
+    top: calc(var(--hud-total) + 6px);
     left: 10px;
     right: 10px;
     display: flex;
@@ -575,7 +574,7 @@
 
   /* ======== ROYAL BLUE SUB-SCREENS (MARKET / EMPIRE / HQ) ======== */
   .panel-screen {
-    padding: calc(var(--top-h) + 10px) 11px calc(var(--nav-h) + 20px);
+    padding: calc(var(--hud-total) + 10px) 11px calc(var(--nav-h) + 20px);
     background:
       repeating-linear-gradient(
         -32deg,
@@ -1011,7 +1010,7 @@
   /* ======== TOAST RIBBON & MODAL DIALOG ======== */
   #toast {
     position: absolute;
-    top: calc(var(--top-h) + 14px);
+    top: calc(var(--hud-total) + 14px);
     left: 50%;
     transform: translateX(-50%) translateY(-18px) rotate(-0.6deg);
     background: linear-gradient(180deg, #ffe066 0%, #f59e0b 100%);
