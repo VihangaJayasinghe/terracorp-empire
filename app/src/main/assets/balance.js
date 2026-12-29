@@ -57,7 +57,7 @@
       drillCyclesPerSec: (drillLv, scanLv) =>
         drillLv <= 0 ? 0 : 0.45 * Math.pow(1.14, Math.max(0, drillLv - 1)) * (1 + scanLv * 0.08),
       drillOrePerCycle: (drillLv, pickLv, scanLv) =>
-        drillLv <= 0 ? 0 : Math.max(0.25, Math.pow(pickLv, 1.15) * (0.28 + drillLv * 0.06)) * (1 + scanLv * 0.12),
+        drillLv <= 0 ? 0 : Math.max(0.25, Math.pow(pickLv, 1.15) * (0.28 + drillLv * 0.06)) * (1 + scanLv * 0.12) * 1.2,
 
       // Upgrade cost calculators
       pickCost: (m, pickLv) =>
